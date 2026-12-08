@@ -1,0 +1,81 @@
+Method                  URL                                 Request body if applicable          Status code             Short Observation
+GET/products            http://127.0.0.1:8003/products      []                                  200 ok                  empty list
+POST/products           http://127.0.0.1:8003/products      {                                   201 Created             product 1 created
+                                                            "name": "Wireless Mouse",
+                                                            "price": 749,
+                                                            "stock": 8
+                                                            }
+POST/products           http://127.0.0.1:8003/products      {                                   201 Created             product 2 created
+                                                            "name": "USB-C Cable",
+                                                            "price": 299,
+                                                            "stock": 15
+                                                            }
+POST/products           http://127.0.0.1:8003/products      {                                   201 Created             product 3 created
+                                                            "name": "Laptop Stand",
+                                                            "price": 899,
+                                                            "stock": 4
+                                                            }
+GET/products and Query  http://127.0.0.1:8003/products/2    select * from products              200 ok                  swagger UI - Dict format
+                                                            where id = 2;                       Query - Table format
+                                                            +----+-------------+--------+-------+
+                                                            | id | name        | price  | stock |
+                                                            +----+-------------+--------+-------+
+                                                            |  2 | USB-C Cable | 299.00 |    15 |
+                                                            +----+-------------+--------+-------+
+PUT/products/{mouse_id} http://127.0.0.1:8003/products/1    {                                   200 ok                  Replace the product
+                                                            "name": "Wireless Mouse Pro",
+                                                            "price": 699,
+                                                            "stock": 12
+                                                            }
+PUT/products/{mouse_id} http://127.0.0.1:8003/products/1    {                                   200 ok                  Same ID 1, no change
+                                                            "name": "Wireless Mouse Pro",
+                                                            "price": 699,
+                                                            "stock": 12
+                                                            }
+PATCH/products/{cable_id} http://127.0.0.1:8003/products/2  {                                   200 ok                  Stock set to 0
+                                                            "stock": 0
+                                                            }
+GET/products/{cable_id} http://127.0.0.1:8003/products/2    N/A                                 200 ok                  Name and price intact
+PUT/products/{mouse_id} http://127.0.0.1:8003/products/1    {                                   422 Unprocessable       Missing name and price
+                                                            "stock": 5
+                                                            }
+PATCH/products/{cable_id} http://127.0.0.1:8003/products/2  {                                   422 Unprocessable       Negative stock rejected
+                                                            "stock": -1
+                                                            }
+PATCH/products/{cable_id} http://127.0.0.1:8003/products/2  {                                   422 Unprocessable       Null value rejected
+                                                            "stock": null
+                                                            }
+PATCH/products/{cable_id} http://127.0.0.1:8003/products/2  {}                                  422 Unprocessable       Empty body rejected
+PATCH/products/{cable_id} http://127.0.0.1:8003/products/2  {                                   422 Unprocessable       Unknown field rejected
+                                                            "stok": 5
+                                                            }
+GET/products/{mouse_id} http://127.0.0.1:8003/products/1    N/A                                 200 ok                  Mouse values unchanged
+GET/products/{cable_id} http://127.0.0.1:8003/products/2    N/A                                 200 ok                  Cable values unchanged
+DELETE/products/{stand_id} http://127.0.0.1:8003/products/3 N/A                                 200 ok                  Product 3 deleted
+DELETE/products/{stand_id} http://127.0.0.1:8003/products/3 N/A                                 404 Not Found           Already deleted
+
+GET/products/{stand_id} and 
+	Query http://127.0.0.1:8003/products/3 		  select * from products       404 Not Found           Not found / Empty set
+                                                            where id = 3;
+                                                            Empty set (0.00 sec)
+
+GET/products (Restart)  http://127.0.0.1:8003/products/1    N/A                                 200 ok                  ID 1 persisted
+GET/products (Restart)  http://127.0.0.1:8003/products/2    N/A                                 200 ok                  ID 2 persisted
+GET/products (Restart)  http://127.0.0.1:8003/products/3    N/A                                 404 Not Found           ID 3 stays deleted
+
+MySQL Query (Q8)        select * from products              +----+--------------------+--------+-------+  N/A         Matches Swagger UI
+                        where id in (1,2,3);                | id | name               | price  | stock |
+                                                            +----+--------------------+--------+-------+
+                                                            |  1 | Wireless Mouse Pro | 699.00 |    12 |
+                                                            |  2 | USB-C Cable        | 299.00 |     0 |
+                                                            +----+--------------------+--------+-------+
+
+PATCH/products/{stand_id} http://127.0.0.1:8003/products/3  {                                   404 Not Found           Missing ID (vs 422 bad input)
+                                                            "stock": 5
+                                                            }
+
+--------------------------------------------------------------------------------
+Q9 EXPLANATION (MISSING-PRODUCT HANDLING & TRANSACTIONS)
+--------------------------------------------------------------------------------
+- 404 vs 422: 422 tells the frontend the request input failed validation before DB access; 404 tells the frontend the input was valid, but the product ID no longer exists in MySQL.
+- commit() vs rollback(): commit() is called after a successful UPDATE (rowcount > 0) to save changes permanently; rollback() is called in an except block on SQL/connection errors to undo partial changes safely.
