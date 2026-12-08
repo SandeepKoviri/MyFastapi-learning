@@ -63,6 +63,57 @@ def create_product(data: ProductInput, db: Database):
         raise
     return Product(id=product_id,**data.model_dump())
 
+#put ,patch,delete methods
+def save_product(product_id: int ,changes: dict,db:Database) -> Product:
+    try:
+        with db.cursor(dictionary=True, buffered=True) as cursor:
+            cursor.execute(
+                """SELECT id,name,price,stock FROM products WHERE id=%s for update""",
+                (product_id,)
+            )
+            current = cursor.fetchone()
+            if current is None:
+                raise HTTPException(status_code=404, detail="Product not found")
+            updated = Product.model_validate({**current, **changes})
+            cursor.execute(
+                """UPDATE products SET name=%s, price=%s, stock=%s WHERE id=%s""",
+                (updated.name, updated.price, updated.stock, product_id)
+            )
+        db.commit()
+        return updated
+    except (mysql.connector.Error, HTTPException):
+        db.rollback()
+        raise
+@app.put("/products/{product_id}")
+def replace_product(product_id: int, data: ProductInput, db: Database):
+    return save_product(product_id, data.model_dump(), db)
+
+
+@app.patch("/products/{product_id}", response_model=ProductInput)
+def update_product(product_id: int, data: ProductInput, db: Database):
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="No changes provided")
+    if any(value is None for value in changes.values()):
+        raise HTTPException(status_code=422, detail="Fields cannot be set to None")
+    return save_product(product_id, changes, db)
+
+
+@app.delete("/products/{product_id}")
+def delete_product(product_id: int, db: Database):
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM products WHERE id=%s",
+                (product_id,)
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Product not found")
+        db.commit()
+    except (mysql.connector.Error, HTTPException):
+        db.rollback()
+        raise
+    return {"message": f"Product {product_id} deleted successfully."}
 
 
 if __name__ == "__main__":
