@@ -1,0 +1,39 @@
+CREATE DATABASE IF NOT EXISTS shopease
+CHARACTER SET utf8mb4;
+
+USE shopease;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    otp_hash VARCHAR(64) NULL,
+    otp_sent_at DATETIME NULL,
+    otp_expires_at DATETIME NULL,
+    otp_attempts INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    brand VARCHAR(100) NOT NULL,
+    category VARCHAR(60) NOT NULL DEFAULT 'Electronics',
+    budget VARCHAR(30) NOT NULL DEFAULT 'Medium',
+    image VARCHAR(500) NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    delivery_time VARCHAR(50) NOT NULL DEFAULT '3-5 Days',
+    warranty VARCHAR(50) NOT NULL DEFAULT '1 Year',
+    rating DECIMAL(2, 1) NOT NULL DEFAULT 4.0,
+    price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    stock INT NOT NULL DEFAULT 10,
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    highlight VARCHAR(120) NOT NULL DEFAULT '',
+    color VARCHAR(50) NOT NULL DEFAULT '',
+    features JSON NOT NULL,
+    created_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
